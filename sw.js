@@ -1,10 +1,10 @@
 /*
  * File: sw.js
- * Version: v2.1.0
- * Updated: 2026-12-28 12:23
+ * Version: v2.1.1
+ * Updated: 2026-12-28 15:19
  */
 
-const CACHE_NAME = 'patrol-monitor-v2.1.0';
+const CACHE_NAME = 'patrol-monitor-v2.1.1';
 const APP_SHELL = [
   './',
   './index.html',

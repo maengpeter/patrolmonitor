@@ -1,13 +1,13 @@
 /*
  * File: app.js
- * Version: v2.1.0
- * Updated: 2026-12-28 12:23
+ * Version: v2.1.1
+ * Updated: 2026-12-28 15:19
  */
 
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v2.1.0';
+  const APP_VERSION = 'v2.1.1';
   const APP_UPDATED = '2026-12-28';
   const SESSION_LOCK_MS = 60 * 60 * 1000; // 1 hour idle lock
 
