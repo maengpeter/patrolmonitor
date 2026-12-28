@@ -1,13 +1,13 @@
 /*
  * File: app.js
- * Version: v2.0.0
- * Updated: 2026-12-28 12:06
+ * Version: v2.1.0
+ * Updated: 2026-12-28 12:23
  */
 
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v2.0.0';
+  const APP_VERSION = 'v2.1.0';
   const APP_UPDATED = '2026-12-28';
   const SESSION_LOCK_MS = 60 * 60 * 1000; // 1 hour idle lock
 
@@ -1088,7 +1088,16 @@
     $viewRoot.querySelectorAll('tr[data-g-idx]').forEach((tr) => {
       tr.addEventListener('click', () => {
         const g = list[Number(tr.dataset.gIdx)];
-        if (g) openGuardDetailModal(g);
+        if (!g) return;
+        state.drillLimit = PAGE_SIZE;
+        state.drilldown = {
+          type: 'guard',
+          title: `${g.name} (${g.initial})`,
+          stats: g,
+          filterFn: (r) => r.guardInitial === g.initial
+        };
+        renderCurrentView();
+        openGuardDetailModal(g);
       });
     });
   }
@@ -1096,23 +1105,29 @@
   function renderDrilldownView() {
     const filtered = state.records.filter(state.drilldown.filterFn);
     const visible = filtered.slice(0, state.drillLimit);
-    const summary = computeCategorySummary(filtered);
+    const isGuardDrill = state.drilldown.type === 'guard' && state.drilldown.stats;
 
     let html = `
       <div class="drill-header">
         <button id="drillBackBtn" class="back-btn" type="button">&larr; Back</button>
-        <div class="drill-title">${escapeHtml(state.drilldown.title)}</div>
-      </div>
-      <div class="summary-strip">
-        <span>Total <b>${summary.total.toLocaleString()}</b></span>
-        ${state.drilldown.stats && state.drilldown.stats.avg !== '-' ? `<span>Avg <b>${state.drilldown.stats.avg}</b></span>` : ''}
-        <span class="sub-ws">WS <b>${summary.ws.toLocaleString()}</b></span>
-        <span class="sub-fa">FA <b>${summary.fa.toLocaleString()}</b></span>
-        <span class="sub-pp">PP <b>${summary.pp.toLocaleString()}</b></span>
-        <span>TT <b>${summary.tt.toLocaleString()}</b></span>
-        <span>BB <b>${summary.bb.toLocaleString()}</b></span>
+        <div class="drill-title" style="flex:1;">${escapeHtml(state.drilldown.title)}</div>
+        ${isGuardDrill ? `<button id="drillSummaryBtn" class="mini-toggle" type="button">Summary</button>` : ''}
       </div>
     `;
+
+    if (!isGuardDrill) {
+      const summary = computeCategorySummary(filtered);
+      html += `
+        <div class="summary-strip">
+          <span>Total <b>${summary.total.toLocaleString()}</b></span>
+          <span class="sub-ws">WS <b>${summary.ws.toLocaleString()}</b></span>
+          <span class="sub-fa">FA <b>${summary.fa.toLocaleString()}</b></span>
+          <span class="sub-pp">PP <b>${summary.pp.toLocaleString()}</b></span>
+          <span>TT <b>${summary.tt.toLocaleString()}</b></span>
+          <span>BB <b>${summary.bb.toLocaleString()}</b></span>
+        </div>
+      `;
+    }
 
     html += renderDeckListHtml(visible, false);
 
@@ -1126,6 +1141,13 @@
       state.drilldown = null;
       renderCurrentView();
     });
+
+    if (isGuardDrill) {
+      const $sumBtn = document.getElementById('drillSummaryBtn');
+      if ($sumBtn) {
+        $sumBtn.addEventListener('click', () => openGuardDetailModal(state.drilldown.stats));
+      }
+    }
 
     bindDeckClicks(visible);
 
@@ -1205,15 +1227,13 @@
 
     if (state.searchResults !== null) {
       const visible = state.searchResults.slice(0, state.searchLimit);
-      const summary = computeCategorySummary(state.searchResults);
       html += `
-        <div class="summary-strip">
-          <span>Found <b>${summary.total.toLocaleString()}</b></span>
-          <span class="sub-ws">WS <b>${summary.ws.toLocaleString()}</b></span>
-          <span class="sub-fa">FA <b>${summary.fa.toLocaleString()}</b></span>
-          <span class="sub-pp">PP <b>${summary.pp.toLocaleString()}</b></span>
-          <span>TT <b>${summary.tt.toLocaleString()}</b></span>
-          <span>BB <b>${summary.bb.toLocaleString()}</b></span>
+        <div class="meta-bar" style="margin-top: 4px;">
+          <span>Search Results (${escapeHtml(state.year)})</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="searchSummaryBtn" class="mini-toggle" type="button">Summary</button>
+            <span class="count-pill">${state.searchResults.length.toLocaleString()}</span>
+          </div>
         </div>
       `;
       // Search results use colored category text WITHOUT borders
@@ -1300,6 +1320,10 @@
     if (state.searchResults) {
       const visible = state.searchResults.slice(0, state.searchLimit);
       bindDeckClicks(visible);
+      const $sumBtn = document.getElementById('searchSummaryBtn');
+      if ($sumBtn) {
+        $sumBtn.addEventListener('click', () => openSearchSummaryModal());
+      }
       const $more = document.getElementById('searchLoadMore');
       if ($more) {
         $more.addEventListener('click', () => {
@@ -1324,6 +1348,7 @@
     });
     state.searchLimit = PAGE_SIZE;
     renderSearchView();
+    openSearchSummaryModal();
   }
 
   function renderWsFaView() {
@@ -1520,6 +1545,59 @@
         <span class="detail-key">BB</span>
         <span class="detail-val">${g.bb.toLocaleString()}</span>
       </div>
+    `;
+    $detailModal.classList.remove('hidden');
+  }
+
+  function openSearchSummaryModal() {
+    const list = state.searchResults || [];
+    const summary = computeCategorySummary(list);
+    const f = state.searchForm;
+    const matchedGuard = f.guardInitial ? state.guards.find((g) => g.initial === f.guardInitial) : null;
+    const guardText = matchedGuard
+      ? `${matchedGuard.name} (${matchedGuard.initial})`
+      : (f.guardInitial || 'All Guards');
+
+    const catRows = [
+      { label: 'WS', count: summary.ws, style: 'color:var(--ws-text);' },
+      { label: 'FA', count: summary.fa, style: 'color:var(--fa-text);' },
+      { label: 'PP', count: summary.pp, style: 'color:var(--pp-text);' },
+      { label: 'TT', count: summary.tt, style: '' },
+      { label: 'BB', count: summary.bb, style: '' }
+    ]
+      .filter((c) => c.count > 0)
+      .map(
+        (c) => `
+      <div class="detail-row">
+        <span class="detail-key" ${c.style ? `style="${c.style}"` : ''}>${c.label}</span>
+        <span class="detail-val" ${c.style ? `style="${c.style}"` : ''}>${c.count.toLocaleString()}</span>
+      </div>`
+      )
+      .join('');
+
+    $detailModalTitle.textContent = `Search Result (${state.year})`;
+    $detailModalBody.innerHTML = `
+      <div class="detail-row">
+        <span class="detail-key">Date Range</span>
+        <span class="detail-val">${escapeHtml(f.beginDate || '-')} ~ ${escapeHtml(f.endDate || '-')}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Guard</span>
+        <span class="detail-val">${escapeHtml(guardText)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Building</span>
+        <span class="detail-val">${escapeHtml(f.buildingAbb || 'All Buildings')}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Category</span>
+        <span class="detail-val">${escapeHtml(f.category || 'All')}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Total Found</span>
+        <span class="detail-val">${summary.total.toLocaleString()}</span>
+      </div>
+      ${catRows}
     `;
     $detailModal.classList.remove('hidden');
   }
