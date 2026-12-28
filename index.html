@@ -1,7 +1,7 @@
 <!--
   File: index.html
   Version: v2.0.0
-  Updated: 2026-12-28 10:36
+  Updated: 2026-12-28 11:45
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -17,7 +17,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=2002" />
 </head>
 <body>
   <!-- Top App Bar -->
@@ -61,11 +61,8 @@
     </div>
 
     <div class="drawer-body">
-      <div class="drawer-status-info">
-        <div class="drawer-info-label">Active Year</div>
-        <div id="drawerYearInfo" class="drawer-info-value">2026</div>
-        <div id="drawerRecordInfo" class="drawer-info-sub">Demo Mode</div>
-      </div>
+      <div class="drawer-section-label">Connected Years</div>
+      <div id="drawerYearList" class="drawer-year-list"></div>
     </div>
 
     <div class="drawer-footer">
@@ -222,9 +219,13 @@
         <div id="adminUserMsg" class="admin-msg hidden"></div>
       </div>
 
-      <div id="installSection" class="hidden">
-        <div class="section-divider">Install App</div>
-        <button id="installPwaBtn" class="btn btn-primary" style="width: 100%;" type="button">Install Patrol Monitor on Device</button>
+      <div id="installSection">
+        <div class="section-divider">Install App on Phone</div>
+        <button id="installPwaBtn" class="btn btn-primary hidden" style="width: 100%; margin-bottom: 8px;" type="button">Install Patrol Monitor on Device</button>
+        <div class="install-guide">
+          <div><b>Android (Chrome):</b> Tap menu <b>&#8942;</b> (top-right) &rarr; <b>Install app</b> or <b>Add to Home screen</b>.</div>
+          <div><b>iPhone (Safari):</b> Tap <b>Share (&#8593;)</b> at bottom &rarr; <b>Add to Home Screen</b> &rarr; <b>Add</b>.</div>
+        </div>
       </div>
 
       <div class="section-divider">Mode &amp; About</div>
@@ -270,10 +271,18 @@
         <button id="authOpenSetupBtn" class="text-link" type="button">GAS Connection Setup</button>
       </div>
 
+      <details class="install-details">
+        <summary>How to install on Phone (Android / iPhone)</summary>
+        <div class="install-guide" style="margin-top: 6px;">
+          <div><b>Android (Chrome):</b> Menu <b>&#8942;</b> &rarr; <b>Install app</b> / <b>Add to Home screen</b></div>
+          <div><b>iPhone (Safari):</b> Bottom <b>Share (&#8593;)</b> &rarr; <b>Add to Home Screen</b></div>
+        </div>
+      </details>
+
       <div class="auth-version">v2.0.0 2026-12-28</div>
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2002"></script>
 </body>
 </html>

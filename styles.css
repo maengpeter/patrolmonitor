@@ -1,7 +1,7 @@
 /*
  * File: styles.css
  * Version: v2.0.0
- * Updated: 2026-12-28 10:19
+ * Updated: 2026-12-28 11:37
  */
 
 :root {
@@ -28,6 +28,19 @@
   --radius: 10px;
   --header-h: 52px;
   --nav-h: 58px;
+}
+
+/* Year-based dynamic theme overrides */
+html[data-year-theme="prev"] {
+  --primary: #0891b2;
+  --primary-light: #0e7490;
+  --primary-soft: #e0f7fa;
+}
+
+html[data-year-theme="other"] {
+  --primary: #d97706;
+  --primary-light: #b45309;
+  --primary-soft: #fff3e0;
 }
 
 * {
@@ -210,34 +223,84 @@ html, body {
 
 .drawer-body {
   flex: 1;
-  padding: 16px;
+  padding: 14px;
   overflow-y: auto;
 }
 
-.drawer-status-info {
-  background: var(--surface-alt);
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.drawer-info-label {
+.drawer-section-label {
   font-size: 11px;
   text-transform: uppercase;
   font-weight: 700;
   color: var(--text-muted);
+  margin-bottom: 8px;
+  letter-spacing: 0.4px;
 }
 
-.drawer-info-value {
-  font-size: 18px;
-  font-weight: 800;
+.drawer-year-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawer-year-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.drawer-year-item:hover {
+  background: var(--surface-alt);
+}
+
+.drawer-year-item.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
   color: var(--primary);
-  margin-top: 2px;
+  font-weight: 800;
 }
 
-.drawer-info-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 2px;
+.drawer-year-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawer-year-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.drawer-year-dot.current { background: #144a7c; }
+.drawer-year-dot.prev { background: #0891b2; }
+.drawer-year-dot.other { background: #d97706; }
+
+.drawer-year-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.search-year-notice {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+  padding: 4px 2px 8px;
+  line-height: 1.35;
 }
 
 .drawer-footer {
@@ -339,8 +402,35 @@ html, body {
   padding-top: calc(var(--header-h) + env(safe-area-inset-top));
   padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
   min-height: 100%;
-  max-width: 820px;
+  width: 100%;
   margin: 0 auto;
+  background: var(--bg);
+}
+
+/* Desktop / PC Browser: Unified 80% centered frame for Header, Main, and Bottom Nav */
+@media (min-width: 768px) {
+  body {
+    background: #eef2f6;
+  }
+
+  .app-header,
+  .app-main,
+  .bottom-nav {
+    width: 80%;
+    left: 0;
+    right: 0;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .app-main {
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .bottom-nav {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
 }
 
 .view-container {
@@ -1201,4 +1291,31 @@ html, body {
   text-align: center;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/* Install Guide */
+.install-guide {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.install-details {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.install-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+  text-align: center;
 }

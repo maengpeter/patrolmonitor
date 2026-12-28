@@ -1,7 +1,7 @@
 /*
  * File: app.js
  * Version: v2.0.0
- * Updated: 2026-12-28 10:36
+ * Updated: 2026-12-28 11:45
  */
 
 (function () {
@@ -80,8 +80,7 @@
   const $drawerBackdrop = document.getElementById('drawerBackdrop');
   const $sideDrawer = document.getElementById('sideDrawer');
   const $closeDrawerBtn = document.getElementById('closeDrawerBtn');
-  const $drawerYearInfo = document.getElementById('drawerYearInfo');
-  const $drawerRecordInfo = document.getElementById('drawerRecordInfo');
+  const $drawerYearList = document.getElementById('drawerYearList');
   const $drawerSettingsBtn = document.getElementById('drawerSettingsBtn');
   const $drawerUserEmail = document.getElementById('drawerUserEmail');
   const $drawerLogoutBtn = document.getElementById('drawerLogoutBtn');
@@ -229,7 +228,7 @@
       $authTitle.textContent = 'Patrol Monitor';
       $authSubtitle.textContent = state.apiUrl
         ? 'Sign in with your authorized email'
-        : 'Demo Mode: demo@example.com / 0000';
+        : 'First time? Tap "GAS Connection Setup" below to connect your GAS URL.';
       $authEmailGroup.classList.remove('hidden');
       $authEmailInput.required = true;
       $authLockedEmailBox.classList.add('hidden');
@@ -254,7 +253,7 @@
       if (DEMO_USERS[cleanEmail] && DEMO_USERS[cleanEmail] === cleanPass) {
         return { ok: true, email: cleanEmail };
       }
-      return { ok: false, error: 'Invalid email or password (Demo: demo@example.com / 0000).' };
+      return { ok: false, error: 'GAS URL is not connected yet. Tap "GAS Connection Setup" below first (or use Demo: demo@example.com / 0000).' };
     }
 
     const url = new URL(state.apiUrl);
@@ -294,12 +293,62 @@
     $drawerBackdrop.classList.add('hidden');
   }
 
+  function getYearTheme(yearStr) {
+    const curYear = new Date().getFullYear();
+    const y = parseInt(yearStr, 10);
+    if (isNaN(y) || y === curYear) return 'current';
+    if (y === curYear - 1) return 'prev';
+    return 'other';
+  }
+
+  function applyYearTheme(yearStr) {
+    const theme = getYearTheme(yearStr);
+    document.documentElement.setAttribute('data-year-theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute(
+        'content',
+        theme === 'prev' ? '#0891b2' : theme === 'other' ? '#d97706' : '#144a7c'
+      );
+    }
+  }
+
   function updateDrawerUserUI() {
     $drawerUserEmail.textContent = state.userEmail || 'Not signed in';
-    $drawerYearInfo.textContent = state.year;
-    $drawerRecordInfo.textContent = state.isDemo
-      ? `Demo Mode · ${state.records.length.toLocaleString()} records`
-      : `${state.spreadsheetTitle || 'Connected'} · ${state.records.length.toLocaleString()} records`;
+    renderDrawerYearList();
+  }
+
+  function renderDrawerYearList() {
+    if (!$drawerYearList) return;
+    const years = (state.years && state.years.length > 0 ? state.years : [state.year]).slice().sort().reverse();
+    $drawerYearList.innerHTML = years
+      .map((y) => {
+        const isActive = y === state.year;
+        const theme = getYearTheme(y);
+        const countHtml = isActive
+          ? `<span class="drawer-year-count">${state.records.length.toLocaleString()} records</span>`
+          : '';
+        return `
+          <button type="button" class="drawer-year-item ${isActive ? 'active' : ''}" data-drawer-year="${escapeHtml(y)}">
+            <span class="drawer-year-left">
+              <span class="drawer-year-dot ${theme}"></span>
+              <span>${escapeHtml(y)}</span>
+            </span>
+            ${countHtml}
+          </button>
+        `;
+      })
+      .join('');
+
+    $drawerYearList.querySelectorAll('[data-drawer-year]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetYear = btn.dataset.drawerYear;
+        closeDrawer();
+        if (targetYear && targetYear !== state.year) {
+          loadData(targetYear, false);
+        }
+      });
+    });
   }
 
   // --- Utilities ---
@@ -526,6 +575,7 @@
     const year = String(targetYear || state.year || '2026');
     state.year = year;
     localStorage.setItem(STORAGE_KEYS.LAST_YEAR, year);
+    applyYearTheme(year);
 
     const todayStr = toDateInputValue(new Date());
     const currentYearStr = String(new Date().getFullYear());
@@ -588,6 +638,7 @@
       state.year = String(data.year);
       localStorage.setItem(STORAGE_KEYS.LAST_YEAR, state.year);
     }
+    applyYearTheme(state.year);
     state.spreadsheetTitle = data.spreadsheetTitle || '';
     state.lastSyncedAt = data.generatedAt ? new Date(data.generatedAt) : new Date();
 
@@ -733,6 +784,11 @@
   let mainSearchTimer = null;
 
   function renderMainView() {
+    const isCurrentYear = parseInt(state.year, 10) === new Date().getFullYear();
+    if (!isCurrentYear && state.mainFilter === '48h') {
+      state.mainFilter = 'all';
+    }
+
     const nowMs = Date.now();
     const cutoff48h = nowMs - 48 * 3600 * 1000;
     const q = state.mainQuery.trim().toLowerCase();
@@ -764,7 +820,7 @@
         </div>
         <div class="chip-row">
           <button class="chip ${state.mainFilter === 'all' ? 'active' : ''}" data-mfilter="all" type="button">All</button>
-          <button class="chip ${state.mainFilter === '48h' ? 'active' : ''}" data-mfilter="48h" type="button">48h</button>
+          ${isCurrentYear ? `<button class="chip ${state.mainFilter === '48h' ? 'active' : ''}" data-mfilter="48h" type="button">48h</button>` : ''}
           <button class="chip fa ${state.mainFilter === 'FA' ? 'active' : ''}" data-mfilter="FA" type="button">${bellIconSvg()} FA</button>
           <button class="chip ws ${state.mainFilter === 'WS' ? 'active' : ''}" data-mfilter="WS" type="button">${dropletIconSvg()} WS</button>
           <button class="chip ${state.mainFilter === 'BB' ? 'active' : ''}" data-mfilter="BB" type="button">BB</button>
@@ -1079,14 +1135,20 @@
       })
       .join('');
 
-    let html = `
-      <div class="search-card">
+    const isCurrentYear = parseInt(state.year, 10) === new Date().getFullYear();
+    const topPresetHtml = isCurrentYear
+      ? `
         <div class="chip-row" style="margin-bottom: 8px;">
           <button type="button" class="chip" data-preset="today">Today</button>
           <button type="button" class="chip" data-preset="7d">Last 7 Days</button>
           <button type="button" class="chip" data-preset="30d">Last 30 Days</button>
           <button type="button" class="chip" data-preset="ytd">Full ${escapeHtml(state.year)}</button>
-        </div>
+        </div>`
+      : `<div class="search-year-notice">&#9432; Viewing ${escapeHtml(state.year)} archive data (Past Year)</div>`;
+
+    let html = `
+      <div class="search-card">
+        ${topPresetHtml}
 
         <div class="form-grid">
           <div class="form-group">
@@ -1786,7 +1848,7 @@
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.deferredPrompt = e;
-    $installSection.classList.remove('hidden');
+    $installPwaBtn.classList.remove('hidden');
   });
 
   $installPwaBtn.addEventListener('click', async () => {
@@ -1794,7 +1856,7 @@
     state.deferredPrompt.prompt();
     await state.deferredPrompt.userChoice;
     state.deferredPrompt = null;
-    $installSection.classList.add('hidden');
+    $installPwaBtn.classList.add('hidden');
   });
 
   if ('serviceWorker' in navigator) {
