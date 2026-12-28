@@ -1,7 +1,7 @@
 /*
  * File: app.js
  * Version: v2.0.0
- * Updated: 2026-12-28 11:45
+ * Updated: 2026-12-28 12:06
  */
 
 (function () {
@@ -85,7 +85,7 @@
   const $drawerUserEmail = document.getElementById('drawerUserEmail');
   const $drawerLogoutBtn = document.getElementById('drawerLogoutBtn');
 
-  const $yearSelect = document.getElementById('yearSelect');
+  const $yearSelectBtn = document.getElementById('yearSelectBtn');
   const $refreshBtn = document.getElementById('refreshBtn');
   const $statusBanner = document.getElementById('statusBanner');
   const $statusBannerText = document.getElementById('statusBannerText');
@@ -94,8 +94,14 @@
   const $navItems = Array.from(document.querySelectorAll('.nav-item'));
 
   const $detailModal = document.getElementById('detailModal');
+  const $detailModalTitle = document.getElementById('detailModalTitle');
   const $detailModalBody = document.getElementById('detailModalBody');
   const $closeDetailBtn = document.getElementById('closeDetailBtn');
+
+  const $pickerModal = document.getElementById('pickerModal');
+  const $pickerModalTitle = document.getElementById('pickerModalTitle');
+  const $pickerList = document.getElementById('pickerList');
+  const $closePickerBtn = document.getElementById('closePickerBtn');
 
   const $settingsModal = document.getElementById('settingsModal');
   const $closeSettingsBtn = document.getElementById('closeSettingsBtn');
@@ -663,9 +669,36 @@
   }
 
   function renderYearSelector() {
-    $yearSelect.innerHTML = state.years
-      .map((y) => `<option value="${escapeHtml(y)}" ${y === state.year ? 'selected' : ''}>${escapeHtml(y)}</option>`)
+    if ($yearSelectBtn) {
+      $yearSelectBtn.textContent = state.year;
+    }
+  }
+
+  function openPickerModal(title, options, selectedValue, onSelect) {
+    $pickerModalTitle.textContent = title;
+    $pickerList.innerHTML = options
+      .map((opt, idx) => {
+        const isSel = opt.value === selectedValue;
+        return `
+          <button type="button" class="picker-option ${isSel ? 'selected' : ''}" data-p-idx="${idx}">
+            <span>${escapeHtml(opt.label)}</span>
+            ${isSel ? '<span>&#10003;</span>' : ''}
+          </button>
+        `;
+      })
       .join('');
+
+    $pickerList.querySelectorAll('[data-p-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = options[Number(btn.dataset.pIdx)];
+        $pickerModal.classList.add('hidden');
+        if (picked && typeof onSelect === 'function') {
+          onSelect(picked.value);
+        }
+      });
+    });
+
+    $pickerModal.classList.remove('hidden');
   }
 
   // --- In-App Analytics ---
@@ -1055,15 +1088,7 @@
     $viewRoot.querySelectorAll('tr[data-g-idx]').forEach((tr) => {
       tr.addEventListener('click', () => {
         const g = list[Number(tr.dataset.gIdx)];
-        if (!g) return;
-        state.drillLimit = PAGE_SIZE;
-        state.drilldown = {
-          type: 'guard',
-          title: `${g.name} (${g.initial})`,
-          stats: g,
-          filterFn: (r) => r.guardInitial === g.initial
-        };
-        renderCurrentView();
+        if (g) openGuardDetailModal(g);
       });
     });
   }
@@ -1118,13 +1143,11 @@
     const allGuards = computeGuardStats();
     const buildingCodes = Array.from(new Set(state.records.map((r) => r.buildingAbb).filter(Boolean))).sort();
 
-    const guardOptions = allGuards
-      .map((g) => `<option value="${escapeHtml(g.initial)}" ${f.guardInitial === g.initial ? 'selected' : ''}>${escapeHtml(g.name)} (${escapeHtml(g.initial)})</option>`)
-      .join('');
-
-    const buildingOptions = buildingCodes
-      .map((abb) => `<option value="${escapeHtml(abb)}" ${f.buildingAbb === abb ? 'selected' : ''}>${escapeHtml(abb)}</option>`)
-      .join('');
+    const selectedGuardObj = allGuards.find((g) => g.initial === f.guardInitial);
+    const guardDisplayLabel = selectedGuardObj
+      ? `${selectedGuardObj.name} (${selectedGuardObj.initial})`
+      : 'All Guards';
+    const buildingDisplayLabel = f.buildingAbb || 'All Buildings';
 
     const catButtons = ['']
       .concat(CATEGORIES)
@@ -1160,18 +1183,12 @@
             <input id="sEndDate" class="form-control" type="date" value="${escapeHtml(f.endDate)}" />
           </div>
           <div class="form-group full">
-            <label class="form-label" for="sGuard">Guard Name (Optional)</label>
-            <select id="sGuard" class="form-control">
-              <option value="">All Guards</option>
-              ${guardOptions}
-            </select>
+            <label class="form-label">Guard Name (Optional)</label>
+            <button id="sGuardBtn" class="picker-trigger" type="button">${escapeHtml(guardDisplayLabel)}</button>
           </div>
           <div class="form-group full">
-            <label class="form-label" for="sBuilding">Building (Optional)</label>
-            <select id="sBuilding" class="form-control">
-              <option value="">All Buildings</option>
-              ${buildingOptions}
-            </select>
+            <label class="form-label">Building (Optional)</label>
+            <button id="sBuildingBtn" class="picker-trigger" type="button">${escapeHtml(buildingDisplayLabel)}</button>
           </div>
           <div class="form-group full">
             <label class="form-label">Category (Optional)</label>
@@ -1214,11 +1231,23 @@
     document.getElementById('sEndDate').addEventListener('change', (e) => {
       state.searchForm.endDate = e.target.value;
     });
-    document.getElementById('sGuard').addEventListener('change', (e) => {
-      state.searchForm.guardInitial = e.target.value;
+    document.getElementById('sGuardBtn').addEventListener('click', () => {
+      const opts = [{ value: '', label: 'All Guards' }].concat(
+        allGuards.map((g) => ({ value: g.initial, label: `${g.name} (${g.initial})` }))
+      );
+      openPickerModal('Guard Selection', opts, state.searchForm.guardInitial, (val) => {
+        state.searchForm.guardInitial = val;
+        renderSearchView();
+      });
     });
-    document.getElementById('sBuilding').addEventListener('change', (e) => {
-      state.searchForm.buildingAbb = e.target.value;
+    document.getElementById('sBuildingBtn').addEventListener('click', () => {
+      const opts = [{ value: '', label: 'All Buildings' }].concat(
+        buildingCodes.map((abb) => ({ value: abb, label: abb }))
+      );
+      openPickerModal('Building Selection', opts, state.searchForm.buildingAbb, (val) => {
+        state.searchForm.buildingAbb = val;
+        renderSearchView();
+      });
     });
 
     $viewRoot.querySelectorAll('[data-cat]').forEach((btn) => {
@@ -1420,6 +1449,7 @@
 
   function openDetailModal(rec) {
     const matchedGuard = state.guards.find((g) => g.initial === rec.guardInitial);
+    $detailModalTitle.textContent = 'Patrol Record Detail';
 
     $detailModalBody.innerHTML = `
       <div class="detail-row">
@@ -1445,6 +1475,50 @@
       <div class="detail-row">
         <span class="detail-key">Sheet Row</span>
         <span class="detail-val">#${rec.row.toLocaleString()}</span>
+      </div>
+    `;
+    $detailModal.classList.remove('hidden');
+  }
+
+  function openGuardDetailModal(g) {
+    $detailModalTitle.textContent = `${g.name} (${g.initial})`;
+
+    $detailModalBody.innerHTML = `
+      <div class="detail-row">
+        <span class="detail-key">Year</span>
+        <span class="detail-val">${escapeHtml(state.year)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Status</span>
+        <span class="detail-val">${escapeHtml(g.status || 'Active')}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Total Tags</span>
+        <span class="detail-val">${g.total.toLocaleString()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">Avg / Shift</span>
+        <span class="detail-val">${g.avg}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key" style="color:var(--ws-text);">WS</span>
+        <span class="detail-val" style="color:var(--ws-text);">${g.ws.toLocaleString()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key" style="color:var(--fa-text);">FA</span>
+        <span class="detail-val" style="color:var(--fa-text);">${g.fa.toLocaleString()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key" style="color:var(--pp-text);">PP</span>
+        <span class="detail-val" style="color:var(--pp-text);">${g.pp.toLocaleString()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">TT</span>
+        <span class="detail-val">${g.tt.toLocaleString()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-key">BB</span>
+        <span class="detail-val">${g.bb.toLocaleString()}</span>
       </div>
     `;
     $detailModal.classList.remove('hidden');
@@ -1723,8 +1797,22 @@
     });
   });
 
-  $yearSelect.addEventListener('change', (e) => {
-    loadData(e.target.value, false);
+  $yearSelectBtn.addEventListener('click', () => {
+    const opts = (state.years && state.years.length > 0 ? state.years : [state.year])
+      .slice()
+      .sort()
+      .reverse()
+      .map((y) => ({ value: y, label: y }));
+    openPickerModal('Year Selection', opts, state.year, (val) => {
+      if (val && val !== state.year) {
+        loadData(val, false);
+      }
+    });
+  });
+
+  $closePickerBtn.addEventListener('click', () => $pickerModal.classList.add('hidden'));
+  $pickerModal.addEventListener('click', (e) => {
+    if (e.target === $pickerModal) $pickerModal.classList.add('hidden');
   });
 
   $refreshBtn.addEventListener('click', () => {
